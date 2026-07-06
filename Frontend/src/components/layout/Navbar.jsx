@@ -1,4 +1,6 @@
 import { useState,useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useCart } from "../../contexts/CartContext";
 import {
   Search,
   User,
@@ -9,7 +11,11 @@ import {
 } from "lucide-react";
 
 const Navbar = () => {
+  const navigate = useNavigate();
+  const { cartItems } = useCart();
+  const [searchQuery, setSearchQuery] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const totalCartItems = cartItems.reduce((total, item) => total + item.quantity,0);
   useEffect(() => {
     const handleResize = () => {
       if (window.innerWidth >= 768) {
@@ -56,12 +62,22 @@ const Navbar = () => {
               </div>
 
               <input
-                type="text"
+                type="text" value={searchQuery}  onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {if (e.key === "Enter" && searchQuery.trim()) {
+                                       navigate(`/products?search=${searchQuery}`);
+                                    }
+                                  }}
                 placeholder="Search for products, brands and more..."
                 className="flex-1 h-full text-sm outline-none"
               />
 
-              <button className="h-full px-4 bg-[#FF6B00] hover:bg-orange-600 transition">
+              <button 
+                onClick={() => {
+                  if (searchQuery.trim()) {
+                      navigate(`/products?search=${searchQuery}`);
+                    }
+                  }}
+                className="h-full px-4 bg-[#FF6B00] hover:bg-orange-600 transition">
                 <Search size={18} className="text-white" />
               </button>
             </div>
@@ -79,13 +95,15 @@ const Navbar = () => {
               <span className="text-sm font-medium">Wishlist</span>
             </div>
 
-            <div className="flex flex-col items-center cursor-pointer relative">
+            <div onClick={() => navigate("/cart")}  className="flex flex-col items-center cursor-pointer relative">
               <ShoppingCart size={22} />
-              <span className="text-sm font-medium">Cart</span>
+              <span  className="text-sm font-medium">Cart</span>
 
-              <span className="absolute -top-2 -right-2 bg-[#FF6B00] text-white rounded-full w-5 h-5 flex items-center justify-center text-xs">
-                0
-              </span>
+              {totalCartItems > 0 && (
+                <span className="absolute -top-2 -right-2 bg-[#FF6B00] text-white rounded-full w-5 h-5 flex items-center justify-center text-xs">
+                  {totalCartItems}
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -114,12 +132,14 @@ const Navbar = () => {
           </div>
 
           {/* Cart */}
-          <div className="relative cursor-pointer">
+          <div onClick={() => navigate("/cart")} className="relative cursor-pointer">
             <ShoppingCart size={24} className="text-white" />
 
-            <span className="absolute -top-2 -right-2 bg-[#FF6B00] text-white rounded-full w-5 h-5 flex items-center justify-center text-[10px]">
-              0
-            </span>
+            {totalCartItems > 0 && (
+                <span className="absolute -top-2 -right-2 bg-[#FF6B00] text-white rounded-full w-5 h-5 flex items-center justify-center text-xs">
+                  {totalCartItems}
+                </span>
+              )}
           </div>
         </div>
       </div>
@@ -133,14 +153,14 @@ const Navbar = () => {
             <ChevronDown size={18} />
           </div>
 
-          <span className="cursor-pointer hover:text-[#FF6B00]">Men</span>
-          <span className="cursor-pointer hover:text-[#FF6B00]">Women</span>
-          <span className="cursor-pointer hover:text-[#FF6B00]">Kids</span>
-          <span className="cursor-pointer hover:text-[#FF6B00]">
+          <span onClick={() => navigate("/products?category=Men")} className="cursor-pointer hover:text-[#FF6B00]">Men</span>
+          <span onClick={() => navigate("/products?category=Women")} className="cursor-pointer hover:text-[#FF6B00]">Women</span>
+          <span onClick={() => navigate("/products?category=Kids")} className="cursor-pointer hover:text-[#FF6B00]">Kids</span>
+          <span  onClick={() => navigate("/products?category=Women")} className="cursor-pointer hover:text-[#FF6B00]">
             Ethnic Wear
           </span>
-          <span className="cursor-pointer hover:text-[#FF6B00]">Sarees</span>
-          <span className="cursor-pointer hover:text-[#FF6B00]">
+          <span onClick={() => navigate("/products?category=Women")} className="cursor-pointer hover:text-[#FF6B00]">Sarees</span>
+          <span onClick={() => navigate("/products")} className="cursor-pointer hover:text-[#FF6B00]">
             New Arrivals
           </span>
           <span className="cursor-pointer text-[#FF6B00] font-semibold">
@@ -151,11 +171,11 @@ const Navbar = () => {
        {/* Category Navbar Tablet (768px - 1023px) */}
         <div className="hidden md:block lg:hidden bg-[#0D1B2A] text-white">
           <div className="px-6 py-3 flex items-center justify-center gap-16 font-medium text-sm">
-            <span className="cursor-pointer hover:text-[#FF6B00]">Men</span>
-            <span className="cursor-pointer hover:text-[#FF6B00]">Women</span>
-            <span className="cursor-pointer hover:text-[#FF6B00]">Kids</span>
-            <span className="cursor-pointer hover:text-[#FF6B00]">Ethnic Wear</span>
-            <span className="cursor-pointer hover:text-[#FF6B00]">Sarees</span>
+            <span onClick={() => navigate("/products?category=Men")} className="cursor-pointer hover:text-[#FF6B00]">Men</span>
+            <span onClick={() => navigate("/products?category=Women")} className="cursor-pointer hover:text-[#FF6B00]">Women</span>
+            <span onClick={() => navigate("/products?category=Kids")} className="cursor-pointer hover:text-[#FF6B00]">Kids</span>
+            <span onClick={() => navigate("/products?category=Women")} className="cursor-pointer hover:text-[#FF6B00]">Ethnic Wear</span>
+            <span onClick={() => navigate("/products?category=Women")} className="cursor-pointer hover:text-[#FF6B00]">Sarees</span>
             <span className="cursor-pointer text-[#FF6B00] font-semibold">
               Offers
             </span>
@@ -166,12 +186,12 @@ const Navbar = () => {
       {menuOpen && (
         <div className="md:hidden bg-[#0D1B2A] text-white border-t">
           <div className="px-4 py-3 flex items-center gap-6 overflow-x-auto whitespace-nowrap scrollbar-hide font-medium">
-            <span className="cursor-pointer hover:text-[#FF6B00]">Men</span>
-            <span className="cursor-pointer hover:text-[#FF6B00]">Women</span>
-            <span className="cursor-pointer hover:text-[#FF6B00]">Kids</span>
-            <span className="hidden min-[435px]:inline cursor-pointer hover:text-[#FF6B00]">Ethnic Wear</span>
-            <span className="cursor-pointer hover:text-[#FF6B00]">Sarees</span>
-            <span className="hidden min-[550px]:inline cursor-pointer hover:text-[#FF6B00]">New Arrivals</span>
+            <span onClick={() => navigate("/products?category=Men")} className="cursor-pointer hover:text-[#FF6B00]">Men</span>
+            <span onClick={() => navigate("/products?category=Women")} className="cursor-pointer hover:text-[#FF6B00]">Women</span>
+            <span onClick={() => navigate("/products?category=Kids")} className="cursor-pointer hover:text-[#FF6B00]">Kids</span>
+            <span onClick={() => navigate("/products?category=Women")} className="hidden min-[435px]:inline cursor-pointer hover:text-[#FF6B00]">Ethnic Wear</span>
+            <span onClick={() => navigate("/products?category=Women")} className="cursor-pointer hover:text-[#FF6B00]">Sarees</span>
+            <span onClick={() => navigate("/products")} className="hidden min-[550px]:inline cursor-pointer hover:text-[#FF6B00]">New Arrivals</span>
             <span className="cursor-pointer text-[#FF6B00] font-semibold">
               Offers
             </span>

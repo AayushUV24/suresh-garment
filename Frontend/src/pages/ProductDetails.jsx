@@ -5,11 +5,12 @@ import Footer from "../components/layout/Footer";
 import MobileBottomNav from "../components/layout/MobileBottomNav";
 import products from "../data/products";
 import ProductCard from "../components/product/ProductCard";
-
+import { useCart } from "../contexts/CartContext";
 
 const ProductDetails = () => {
     const navigate = useNavigate();
     const { id } = useParams();
+    const { addToCart } = useCart();
     const product = products.find((item) => item.id === Number(id));
 
     const { name, price, mrp, discount, rating, reviews,category,type,stock,images,colors,sizes,description,specifications} = product;
@@ -21,6 +22,7 @@ const ProductDetails = () => {
     const [selectedImage, setSelectedImage] = useState(product.images[0]);
     const [selectedColor, setSelectedColor] = useState(colors[0]);
     const [selectedSize, setSelectedSize] = useState("");
+    const [sizeError, setSizeError] = useState(false);
 
     useEffect(() => {
         setSelectedImage(product.images[0]);
@@ -43,6 +45,22 @@ const ProductDetails = () => {
 
         similarProducts = [...similarProducts, ...categoryProducts];
         }
+
+        const handleAddToCart = () => {
+
+        if (sizes?.length && !selectedSize) {
+            setSizeError(true);
+            return; 
+        }
+
+        addToCart({
+            ...product,
+            selectedSize,
+            selectedColor
+        });
+
+        setSizeError(false);
+        };
 
   return (
     <>
@@ -150,10 +168,12 @@ const ProductDetails = () => {
                     {sizes.map((size) => (
                         <button
                             key={size}
-                            onClick={() => setSelectedSize(size)}
+                            onClick={() => {setSelectedSize(size); setSizeError(false);}}
                             className={`w-12 h-12 rounded-full border-2 font-medium transition ${
                             selectedSize === size
                                 ? "bg-orange-500 text-white border-orange-500"
+                                : sizeError
+                                ? "border-red-400"
                                 : "border-gray-300 hover:border-orange-500"
                             }`}
                         >
@@ -161,10 +181,15 @@ const ProductDetails = () => {
                         </button>
                         ))}
                 </div>
+                {sizeError && (
+                    <p className="text-red-500 text-sm mt-2">
+                        Please select a size
+                    </p>
+                    )}
             </div>
 
             <div className="flex flex-col sm:flex-row gap-4 mt-6">
-                <button className="bg-orange-500 hover:bg-orange-600 text-white text-lg px-6 py-2 rounded-xl font-semibold shadow-md transition">
+                <button onClick={handleAddToCart} className="bg-orange-500 hover:bg-orange-600 text-white text-lg px-6 py-2 rounded-xl font-semibold shadow-md transition">
                     Add to Cart
                 </button>
 
@@ -188,7 +213,7 @@ const ProductDetails = () => {
       </div>
       </div>
 
-      <div className="max-w-[1500px] mx-auto px-4 md:px-8 lg:px-16 mt-20 border-t pt-12">
+      <div className="max-w-[1500px] mx-auto px-4 md:px-8 lg:px-16 mt-4 border-t pt-6">
         <div className="flex justify-between items-center mb-8">
             <h2 className="text-3xl font-bold text-[#14213D]">
             Similar Products
@@ -206,25 +231,25 @@ const ProductDetails = () => {
         </div>
       </div>
 
-        <div className="max-w-[1500px] mx-auto px-4 md:px-8 lg:px-16 mt-20 border-t pt-12">
-        <h2 className="text-3xl font-bold text-[#14213D] mb-8">
+        <div className="max-w-[1500px] mx-auto px-4 md:px-8 lg:px-16 mt-20 border-t pt-8 mb-20">
+        <h2 className="text-3xl font-bold text-[#14213D] mb-5">
             Product Details
         </h2>
 
         <div className="bg-gray-50 rounded-2xl p-6 md:p-8 border border-gray-200">
             
             {/* Description */}
-            <h3 className="text-xl font-semibold text-gray-800 mb-3">
+            <h3 className="text-xl font-semibold text-gray-800 mb-2">
             Description
             </h3>
 
-            <p className="text-gray-600 leading-relaxed mb-8">
+            <p className="text-gray-600 leading-relaxed mb-5">
             {description}
             </p>
 
             {/* Specifications */}
             <h3 className="text-xl font-semibold text-gray-800 mb-5">
-            Specifications
+              Specifications
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -233,7 +258,7 @@ const ProductDetails = () => {
                 key={key}
                 className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition"
                 >
-                <p className="text-sm text-gray-500 capitalize">
+                <p className="text-md text-gray-500 capitalize">
                     {key}
                 </p>
 
