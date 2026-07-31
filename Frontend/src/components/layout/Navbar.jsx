@@ -1,21 +1,26 @@
 import { useState,useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCart } from "../../contexts/CartContext";
+import AccountDropdown from "./AccountDropdown";
+import { useAuth } from "../../contexts/AuthContext";
+
 import {
-  Search,
-  User,
- Heart,
-  ShoppingCart,
-  Menu,
-  ChevronDown,
+    Search,
+    User,
+    Heart,
+    ShoppingCart,
+    Menu,
+    ChevronDown,
 } from "lucide-react";
 
 const Navbar = () => {
   const navigate = useNavigate();
-  const { cartItems } = useCart();
+  const { cart } = useCart();
+  const { user, logout } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
-  const totalCartItems = cartItems.reduce((total, item) => total + item.quantity,0);
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const totalCartItems = cart.totalItems;
   useEffect(() => {
     const handleResize = () => {
       if (window.innerWidth >= 768) {
@@ -85,9 +90,20 @@ const Navbar = () => {
 
           {/* Right Icons */}
           <div className="flex items-center gap-4 md:gap-8">
-            <div className="hidden lg:flex flex-col items-center cursor-pointer">
-              <User size={22} />
-              <span className="text-sm font-medium">Account</span>
+              <div
+                  className="relative hidden lg:flex flex-col items-center cursor-pointer"
+                  onMouseEnter={() => setShowAccountMenu(true)}
+                  onMouseLeave={() => setShowAccountMenu(false)}
+              >
+                <User size={22} />
+                <span className="text-sm font-medium">
+                    {user ? user.fullName.split(" ")[0] : "Account"}
+                </span>
+                {showAccountMenu && (
+                    <div className="absolute top-full right-0 pt-2 z-50">
+                        <AccountDropdown />
+                    </div>
+                )}
             </div>
 
             <div className="hidden lg:flex flex-col items-center cursor-pointer">

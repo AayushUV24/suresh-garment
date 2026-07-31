@@ -1,65 +1,156 @@
 import { useParams,useNavigate } from "react-router-dom";
 import { useState,useEffect } from "react";
+
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import MobileBottomNav from "../components/layout/MobileBottomNav";
-import products from "../data/products";
 import ProductCard from "../components/product/ProductCard";
+import productService from "../services/productService";
 import { useCart } from "../contexts/CartContext";
+import { useAuth } from "../contexts/AuthContext";
+import requireAuth from "../utils/requireAuth";
+
 
 const ProductDetails = () => {
     const navigate = useNavigate();
     const { id } = useParams();
+
     const { addToCart } = useCart();
-    const product = products.find((item) => item.id === Number(id));
+    const { user, openLogin } = useAuth();
 
-    const { name, price, mrp, discount, rating, reviews,category,type,stock,images,colors,sizes,description,specifications} = product;
+    const [product, setProduct] = useState(null);
+    const [loading, setLoading] = useState(true);
 
-    if (!product) {
-        return <div className="p-8 text-xl" >Product not found</div>;
-    }
-    
-    const [selectedImage, setSelectedImage] = useState(product.images[0]);
-    const [selectedColor, setSelectedColor] = useState(colors[0]);
+    const [selectedImage, setSelectedImage] = useState("");
+    const [selectedColor, setSelectedColor] = useState("");
     const [selectedSize, setSelectedSize] = useState("");
     const [sizeError, setSizeError] = useState(false);
+    const [similarProducts, setSimilarProducts] = useState([]);
+
+    const fetchProduct = async () => {
+            try {
+                setLoading(true);
+
+                const response = await productService.getProductById(id);
+                
+                setProduct(response.data);
+
+            } catch (error) {
+                console.error(error);
+            } finally {
+                setLoading(false);
+            }
+    };
+
+    const fetchSimilarProducts = async () => {
+        try {
+            const response =
+                await productService.getSimilarProducts(id);
+
+            setSimilarProducts(response.data);
+        } catch (error) {
+            console.error(
+                "Failed to fetch similar products:",
+                error
+            );
+            setSimilarProducts([]);
+        }
+    };
 
     useEffect(() => {
-        setSelectedImage(product.images[0]);
-        setSelectedColor(product.colors[0]);
-        setSelectedSize("");
-        }, [product]);
+        fetchProduct();
+        fetchSimilarProducts();
+    }, [id]);
 
-    let similarProducts = products.filter(
-        (item) =>
-            item.type === product.type &&
-            item.id !== product.id
-    );
-    if (similarProducts.length < 6) {
-        const categoryProducts = products.filter(
-            (item) =>
-            item.category === product.category &&
-            item.type !== product.type &&
-            item.id !== product.id
+    useEffect(() => {
+        if (product) {
+            setSelectedImage(product.images?.[0]?.url || "");
+            setSelectedColor(product.colors?.[0] || "");
+            setSelectedSize("");
+        }
+    }, [product]);
+
+    if (loading) {
+        return (
+            <>
+                <Navbar />
+                <div className="py-20 text-center text-xl">
+                    Loading...
+                </div>
+                <Footer />
+            </>
         );
+    }
 
-        similarProducts = [...similarProducts, ...categoryProducts];
-        }
+    if (!product) {
+        return (
+            <>
+                <Navbar />
+                <div className="py-20 text-center text-xl">
+                    Product not found
+                </div>
+                <Footer />
+            </>
+        );
+    }
 
-        const handleAddToCart = () => {
+    const {
+        _id,
+        name,
+        price,
+        mrp,
+        category,
+        subCategory,
+        stock,
+        images,
+        colors,
+        sizes,
+        description,
+        specifications,
+        averageRating,
+        totalReviews,
+    } = product;
 
-        if (sizes?.length && !selectedSize) {
-            setSizeError(true);
-            return; 
-        }
+    const discount = Math.round(
+        ((mrp - price) / mrp) * 100
+    );
 
-        addToCart({
-            ...product,
-            selectedSize,
-            selectedColor
-        });
+        const handleAddToCart = async () => {
+            requireAuth({user, openLogin,
+                            callback:async() => {
+                                if (sizes?.length && !selectedSize) {
+                                    setSizeError(true);
+                                    return;
+                                }
+                
+                   const result = await addToCart({
+                        product: product._id,
+                        size: selectedSize,
+                        color: selectedColor,
+                    });
 
-        setSizeError(false);
+                if (!result.success) {
+                    alert(result.message);
+                    return;
+                }
+
+                setSizeError(false);
+               },
+            });
+        };
+
+        const handleWishlist = () => {
+            requireAuth({
+                user,
+                openLogin,
+                callback: () => {
+                    // Temporary
+                    console.log("Added to Wishlist");
+
+                    // Later
+                    // addToWishlist(product);
+                },
+            });
         };
 
   return (
@@ -71,9 +162,9 @@ const ProductDetails = () => {
       <div className="text-sm text-gray-500 mb-6 flex flex-wrap items-center gap-2">
         <span onClick={() => navigate("/")} className="hover:text-orange-500 cursor-pointer">Home</span>
         <span>/</span>
-        <span onClick={() => navigate(`/products?category=${category}`)} className="hover:text-orange-500 cursor-pointer">{category}</span>
+        <span onClick={() => navigate(`/products?category=${category.name}`)} className="hover:text-orange-500 cursor-pointer">{category.name}</span>
         <span>/</span>
-        <span onClick={() => navigate(`/products?category=${category}&type=${type}`)} className="hover:text-orange-500 cursor-pointer">{type}</span>
+        <span onClick={() => navigate(`/products?category=${category.name}&type=${subCategory}`)} className="hover:text-orange-500 cursor-pointer">{subCategory}</span>
         <span>/</span>
         <span className="text-gray-700 font-medium">Product Details</span>
       </div>
@@ -86,11 +177,11 @@ const ProductDetails = () => {
                 {images.map((image, index) => (
                     <img
                     key={index}
-                    src={image}
+                    src={image.url}
                     alt={`${name}-${index}`}
-                    onClick={() => setSelectedImage(image)}
+                    onClick={() => setSelectedImage(image.url)}
                     className={`w-16 h-20 md:w-20 md:h-24 object-cover rounded-lg border-2 cursor-pointer transition ${
-                        selectedImage === image
+                        selectedImage === image.url
                         ? "border-orange-500"
                         : "border-gray-200"
                     }`}
@@ -100,7 +191,7 @@ const ProductDetails = () => {
 
             <div className="w-full md:flex-1 md:max-w-[650px] order-1 md:order-2">
                 <img
-                    src={selectedImage}
+                    src={selectedImage || null}
                     alt={name}
                     className="w-full h-[300px] sm:h-[400px] md:h-[550px] object-cover rounded-2xl"
                 />
@@ -129,17 +220,17 @@ const ProductDetails = () => {
             <div className="mt-3 flex items-center gap-4 flex-wrap">
                 <span className="text-3xl md:text-4xl font-bold text-blue-900">₹{price}</span>
                 <span className="text-xl text-gray-400 line-through">₹{mrp}</span>
-                <span className="text-green-600 font-bold text-lg md:text-2xl">{discount}</span>
+                <span className="text-green-600 font-bold text-lg md:text-2xl">{discount}%OFF</span>
             </div>
 
             <div className="mt-3 flex items-center gap-3">
                 <div className="flex items-center gap-2 bg-green-100 px-3 py-2 rounded-lg">
                     ⭐
-                    <span className="font-semibold">{rating}</span>
+                    <span className="font-semibold">{(averageRating ?? 0).toFixed(1)}</span>
                 </div>
 
                 <span className="text-gray-500 text-lg">
-                    ({reviews} reviews)
+                    ({totalReviews || 0} reviews)
                 </span>
             </div>
 
@@ -193,7 +284,7 @@ const ProductDetails = () => {
                     Add to Cart
                 </button>
 
-                <button className="border-2 border-gray-300 px-6 py-3 rounded-xl font-semibold hover:border-orange-500 transition">
+                <button onClick={handleWishlist} className="border-2 border-gray-300 px-6 py-3 rounded-xl font-semibold hover:border-orange-500 transition">
                     Wishlist
                 </button>
             </div>
@@ -225,9 +316,18 @@ const ProductDetails = () => {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-5 justify-items-center">
-            {similarProducts.slice(0, 6).map((item) => (
-                <ProductCard key={item.id} product={item} />
-            ))}
+            {similarProducts.length > 0 ? (
+                similarProducts.map((item) => (
+                    <ProductCard
+                        key={item._id}
+                        product={item}
+                    />
+                ))
+            ) : (
+                <p className="text-gray-500">
+                    No similar products found.
+                </p>
+            )}
         </div>
       </div>
 
@@ -253,7 +353,7 @@ const ProductDetails = () => {
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {Object.entries(specifications).map(([key, value]) => (
+            {Object.entries(specifications || {}).map(([key, value]) => (
                 <div
                 key={key}
                 className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition"

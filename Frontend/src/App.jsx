@@ -6,16 +6,23 @@ import Home from "./pages/Home";
 import ProductDetails from "./pages/ProductDetails";
 import AllProducts from "./pages/AllProducts";
 import Cart from "./pages/Cart";
+import AuthModal from "./components/auth/AuthModal";
+import MyOrders from "./pages/MyOrders";
 // import Admin from "./pages/Admin";
 
 function App() {
   return (
-       <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/products" element={<AllProducts />} />
-      <Route path="/products/:id" element={<ProductDetails />} />
-      <Route path="/cart" element={<Cart />} />
+    <>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/products" element={<AllProducts />} />
+        <Route path="/products/:id" element={<ProductDetails />} />
+        <Route path="/cart" element={<Cart />} />
+        <Route path="/orders" element={<MyOrders />}/>
     </Routes>
+
+    <AuthModal/>
+  </>
   );
 }
 

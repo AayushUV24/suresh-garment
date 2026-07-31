@@ -4,46 +4,145 @@ import MobileBottomNav from "../components/layout/MobileBottomNav";
 import { useCart } from "../contexts/CartContext";
 import { useNavigate } from "react-router-dom";
 import { ShoppingCart,ArrowLeft } from "lucide-react";
-import { useState } from "react";
-import products from "../data/products";
+import { useState ,useEffect} from "react";
+import productService from "../services/productService";
 import ProductCard from "../components/product/ProductCard";
 import FeatureStrip from "../components/ui/FeatureStrip";
+import paymentService from "../services/paymentService";
+import orderService from "../services/orderService";
+import Swal from "sweetalert2";
 
 const Cart = () => {
     const navigate = useNavigate();
-    const { cartItems,increaseQuantity,decreaseQuantity,removeFromCart } = useCart();
+
+    const { cart,fetchCart,updateQuantity,removeFromCart } = useCart();
+    const cartItems = cart.items || [];
     const [selectedProduct, setSelectedProduct] = useState(null);
-    const activeProduct = selectedProduct || cartItems[0] || null;
+    const activeProduct = selectedProduct || (cartItems.length > 0 ? cartItems[0] : null);
     const [showCheckoutModal, setShowCheckoutModal] = useState(false);
     const [showOrderSummaryModal, setShowOrderSummaryModal] = useState(false);
     const [errors, setErrors] = useState({});
+    const [similarProducts, setSimilarProducts] = useState([]);
+    const [paymentMethod, setPaymentMethod] = useState("RAZORPAY");
 
-    const handlePayment = () => {
-        alert("Razorpay integration will be added here");
-    };
-    let similarProducts = [];
-    if(activeProduct){ similarProducts = products.filter(
-            (item) =>
-                item.type === activeProduct.type &&
-                item.id !== activeProduct.id
-            );
+   const handlePayment = async () => {
+        try {
+            const response =
+                await paymentService.createRazorpayOrder();
 
-        if (similarProducts.length < 5) {
-        const categoryProducts = products.filter(
-            (item) =>
-            item.category === activeProduct.category &&
-            item.type !== activeProduct.type &&
-            item.id !== activeProduct.id
-        );
+            const { razorpayOrder, amount, currency } =
+                response.data;
 
-        similarProducts = [...similarProducts, ...categoryProducts];
+            const options = {
+                key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+                amount: razorpayOrder.amount,
+                currency,
+                name: "Suresh Garments and Sarees Center",
+                description: "Order Payment",
+                order_id: razorpayOrder.id,
+
+                handler: async function (paymentResponse) {
+                    try {
+                        const verifyResponse =
+                            await paymentService.verifyRazorpayPayment({
+                                razorpay_order_id:
+                                    paymentResponse.razorpay_order_id,
+
+                                razorpay_payment_id:
+                                    paymentResponse.razorpay_payment_id,
+
+                                razorpay_signature:
+                                    paymentResponse.razorpay_signature,
+                            });
+
+                        await Swal.fire({
+                            icon: "success",
+                            title: "Order Placed!",
+                            text: "Thank you for shopping with us.",
+                            confirmButtonColor: "#ff6b00"
+                        });
+
+                        await fetchCart();
+                        setShowOrderSummaryModal(false);
+                        navigate("/orders");
+   
+                    } catch (error) {
+                        console.error(error);
+                        await Swal.fire({
+                            icon: "error",
+                            title: "Payment Failed",
+                            text:
+                                error.response?.data?.message ||
+                                "Payment verification failed.",
+                            confirmButtonColor: "#ff6b00",
+                        });
+                    }
+                },
+
+                theme: {
+                    color: "#ff6b00",
+                },
+            };
+
+            const razor = new window.Razorpay(options);
+
+            razor.open();
+        } catch (error) {
+            console.error(error);
         }
-    }
-    const { name, price, mrp, discount:productDiscount, rating,reviews,category,type,stock,description,specifications} = activeProduct || {};
+    };
+
+    const handleCodOrder = async () => {
+        try {
+            const response =
+                await orderService.placeCodOrder();
+
+            await Swal.fire({
+                icon: "success",
+                title: "Order Placed!",
+                text: "Thank you for shopping with us.",
+                confirmButtonColor: "#ff6b00"
+            });
+
+            await fetchCart();
+            setShowOrderSummaryModal(false);
+            navigate("/orders");
+
+        } catch (error) {
+            await Swal.fire({
+                icon: "error",
+                title: "Order Failed",
+                text:
+                    error.response?.data?.message ||
+                    "Unable to place your order.",
+                confirmButtonColor: "#ff6b00",
+            });
+        }
+    };
+
+    const product = activeProduct?.product || {};
+
+    const {
+        name,
+        price,
+        mrp,
+        category,
+        subCategory,
+        stock,
+        description,
+        specifications,
+        averageRating,
+        totalReviews,
+    } = product;
+
+    const productDiscount = mrp && price
+                        ? Math.round(((mrp - price) / mrp) * 100)
+                        : 0;
     
     const subtotal = cartItems.reduce(
-    (total, item) => total + item.price * item.quantity,
-    0
+        (total, item) =>
+            total + item.product.price * item.quantity,
+        0
     );
 
     const [deliveryData, setDeliveryData] = useState({
@@ -56,12 +155,29 @@ const Cart = () => {
     });
 
     const discount = cartItems.reduce(
-    (total, item) =>
-        total + (item.mrp - item.price) * item.quantity,
-    0
-    );
+        (total, item) =>
+            total + (item.product.mrp - item.product.price) * item.quantity,
+        0
+        );
 
-    const deliveryCharge = subtotal > 999 ? 0 : 40;
+    const placeOrder = () => {
+
+        if (paymentMethod === "COD" && totalAmount < 500) {
+            alert(
+                "Cash on Delivery is available only for orders of ₹500 or above."
+            );
+            return;
+        }
+
+        if (paymentMethod === "RAZORPAY") {
+            handlePayment();
+        } else {
+            handleCodOrder();
+        }
+    };   
+
+
+    const deliveryCharge = subtotal > 499 ? 0 : 40;
 
     const totalAmount = subtotal + deliveryCharge;
 
@@ -96,7 +212,7 @@ const Cart = () => {
             setErrors(newErrors);
 
             return Object.keys(newErrors).length === 0;
-            };
+    };
 
         const handleContinue = () => {
             if (!validateForm()) return;
@@ -104,6 +220,32 @@ const Cart = () => {
             setShowCheckoutModal(false);
             setShowOrderSummaryModal(true);
         };
+
+        const fetchSimilarProducts = async () => {
+            if (!activeProduct?.product?._id) return;
+
+            try {
+                const response =
+                    await productService.getSimilarProducts(
+                        activeProduct.product._id
+                    );
+
+                setSimilarProducts(response.data);
+            } catch (error) {
+                console.error(
+                    "Failed to fetch similar products:",
+                    error
+                );
+            }
+        };
+
+        useEffect(() => {
+            fetchSimilarProducts();
+        }, [activeProduct]);
+
+        useEffect(() => {
+            console.log("Similar Products:", similarProducts);
+        }, [similarProducts]);
 
   return (
     <>
@@ -169,10 +311,10 @@ const Cart = () => {
             <div className="space-y-6">
                 {cartItems.map((item) => (
                 <div
-                    key={item.id}
+                    key={item._id}
                     onClick={() => setSelectedProduct(item)}
                     className={`bg-white rounded-2xl p-6 shadow-md cursor-pointer transition-all duration-300 ${
-                        activeProduct?.id === item.id
+                        activeProduct?._id === item._id
                         ? "ring-2 ring-orange-500"
                         : "hover:shadow-xl"
                     }`}
@@ -181,10 +323,10 @@ const Cart = () => {
                     
                     {/* Product Image */}
                     <div className="w-full md:w-40 h-52 md:h-44 rounded-xl overflow-hidden">
-                        <img
-                        src={item.img}
-                        alt={item.name}
-                        className="w-full h-full object-cover hover:scale-105 transition duration-300 "
+                       <img
+                            src={item.product?.images?.[0]?.url || "/placeholder.png"}
+                            alt={item.product?.name}
+                            className="w-full h-full object-cover hover:scale-105 transition duration-300 "
                         />
                     </div>
 
@@ -196,26 +338,30 @@ const Cart = () => {
                         
                         <div>
                             <h3 className="text-xl font-semibold text-gray-800">
-                            {item.name}
+                            {item.product?.name}
                             </h3>
 
                             <p className="text-gray-500 mt-2">
-                            Category: {item.category} • Type: {item.type}
+                            Category: {item.product?.category?.name} • Type: {item.product?.subCategory}
                             </p>
                         </div>
 
                         <div className="text-left md:text-right space-y-1">
                             <p className="text-2xl font-bold text-[#14213D]">
-                                ₹{item.price}
+                                ₹{item.product?.price}
                             </p>
 
                             <div className="flex md:justify-end gap-2 items-center">
                                 <p className="text-gray-400 line-through">
-                                ₹{item.mrp}
+                                ₹{item.product?.mrp}
                                 </p>
 
                                 <p className="text-green-600 font-semibold text-sm">
-                                {item.discount}
+                                {Math.round(
+                                    ((item.product?.mrp - item.product?.price) /
+                                        item.product?.mrp) *
+                                        100
+                                )}% OFF
                                 </p>
                             </div>
                         </div>
@@ -227,18 +373,49 @@ const Cart = () => {
                         <div className="flex gap-6">
                             <div>
                             <span className="text-gray-500 mr-2">Size:</span>
-                            <span className="font-semibold">M</span>
+                            <span className="font-semibold">{item.size}</span>
                             </div>
+                            <p>Color : {item.color}</p>
 
                             <div className="flex items-center gap-3 bg-gray-100 px-3 py-2 rounded-lg">
-                                <button onClick={(e) =>{e.stopPropagation(); decreaseQuantity(item.id)}} className="font-bold text-lg hover:text-orange-500">-</button>
+                                <button onClick={async (e) =>{
+                                    e.stopPropagation(); 
+                                    if (item.quantity > 1) {
+                                        await updateQuantity(
+                                            item._id,
+                                            item.quantity - 1
+                                        );
+                                    }
+                                    }} 
+                                    className="font-bold text-lg hover:text-orange-500">-</button>
                                 <span>{item.quantity}</span>
-                                <button  onClick={(e) =>{e.stopPropagation(); increaseQuantity(item.id)}} className="font-bold text-lg hover:text-orange-500">+</button>
+                                <button
+                                    disabled={item.quantity >= item.product.stock}
+                                    onClick={async (e) => {
+                                        e.stopPropagation();
+
+                                        await updateQuantity(
+                                            item._id,
+                                            item.quantity + 1
+                                        );
+                                    }}
+                                    className={`font-bold text-lg ${
+                                        item.quantity >= item.product.stock
+                                            ? "text-gray-400 cursor-not-allowed"
+                                            : "hover:text-orange-500"
+                                    }`}
+                                >
+                                    +
+                                </button>
                             </div>
                         </div>
 
                         <div className="flex gap-6">
-                            <button onClick={(e) => {e.stopPropagation();removeFromCart(item.id)}} className="text-red-500 font-medium hover:text-red-700 ">
+                            <button onClick={async(e) => {
+                                e.stopPropagation();
+                                await removeFromCart(item._id)
+                                }}
+                                className="text-red-500 font-medium hover:text-red-700 ">
                             Delete
                             </button>
 
@@ -289,11 +466,21 @@ const Cart = () => {
                 </div>
 
                 <p className="text-green-600 mt-3 text-sm">
-                    You will save ₹{productDiscount} on this order
+                    You will save ₹{discount} on this order
                 </p>
                 </div>
 
-                <button onClick={() => setShowCheckoutModal(true)}  
+                <button
+                    onClick={() => {
+                        if (!cart.canCheckout) {
+                            alert(
+                                "Some products are unavailable."
+                            );
+                            return;
+                        }
+
+                        setShowCheckoutModal(true);
+                    }}
                         className="w-full mt-6 bg-orange-500 hover:bg-orange-600 text-white py-4 rounded-xl font-semibold text-lg transition">
                         Proceed to Checkout
                 </button>
@@ -341,7 +528,7 @@ const Cart = () => {
     </h3>
 
     <p className="text-gray-500 mt-2">
-      {category} • {type}
+      {category?.name} • {subCategory}
     </p>
 
     <div className="flex flex-wrap items-center gap-4 mt-4">
@@ -354,17 +541,17 @@ const Cart = () => {
       </span>
 
       <span className="text-green-600 font-semibold">
-        {productDiscount}
+        {productDiscount}% OFF
       </span>
     </div>
 
     <div className="mt-4 flex items-center gap-3">
       <span className="bg-green-100 text-green-700 px-3 py-1 rounded-lg text-sm">
-        ⭐ {rating}
+        ⭐ {averageRating || 0}
       </span>
 
       <span className="text-gray-500">
-        ({reviews} reviews)
+        ({totalReviews || 0} reviews)
       </span>
     </div>
 
@@ -385,7 +572,7 @@ const Cart = () => {
         Specifications
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {Object.entries(specifications).map(([key, value]) => (
+        {Object.entries(specifications || {}).map(([key, value]) => (
             <div
             key={key}
             className="bg-gray-50 p-4 rounded-xl border border-gray-100 min-h-[100px]"
@@ -419,9 +606,18 @@ const Cart = () => {
     </div>
 
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6 justify-items-center">
-        {similarProducts.slice(0, 5).map((item) => (
-        <ProductCard key={item.id} product={item} />
-        ))}
+        {similarProducts.length > 0 ? (
+            similarProducts.map((item) => (
+                <ProductCard
+                    key={item._id}
+                    product={item}
+                />
+            ))
+        ) : (
+            <p className="col-span-full text-center text-gray-500">
+                No similar products found.
+            </p>
+        )}
     </div>
     </div>
      </>
@@ -593,12 +789,12 @@ const Cart = () => {
                 <div className="space-y-4">
                     {cartItems.map((item) => (
                         <div
-                        key={item.id}
+                        key={item._id}
                         className="flex justify-between items-center border-b pb-4"
                         >
                         <div>
                             <h3 className="font-semibold text-gray-800">
-                            {item.name}
+                            {item.product?.name}
                             </h3>
 
                             <p className="text-sm text-gray-500">
@@ -607,7 +803,7 @@ const Cart = () => {
                         </div>
 
                         <span className="font-bold text-[#14213D]">
-                            ₹{item.price * item.quantity}
+                            ₹{item.product?.price * item.quantity}
                         </span>
                         </div>
                     ))}
@@ -650,18 +846,83 @@ const Cart = () => {
                     </div>
                 </div>
 
-                <div className="mt-6 bg-blue-50 rounded-xl p-4">
-                    <p className="text-gray-700 font-medium">
-                        Secure Payment via Razorpay
-                    </p>
+                <div className="mt-6">
 
-                    <p className="text-sm text-gray-500 mt-1">
-                        UPI • Cards • Net Banking • Wallets
-                    </p>
+                    <h3 className="text-xl font-semibold mb-4">
+                        Select Payment Method
+                    </h3>
+
+                    <div className="space-y-4">
+
+                        <label className="flex items-center gap-3 border rounded-xl p-4 cursor-pointer hover:border-orange-500">
+
+                            <input
+                                type="radio"
+                                value="RAZORPAY"
+                                checked={paymentMethod === "RAZORPAY"}
+                                onChange={(e) =>
+                                    setPaymentMethod(e.target.value)
+                                }
+                            />
+
+                            <div>
+                                <p className="font-semibold">
+                                    Pay Online
+                                </p>
+
+                                <p className="text-sm text-gray-500">
+                                    UPI • Cards • Net Banking • Wallets
+                                </p>
+                            </div>
+
+                        </label>
+
+                        <label
+                            className={`flex items-center gap-3 border rounded-xl p-4 transition ${
+                                totalAmount < 500
+                                    ? "opacity-50 cursor-not-allowed"
+                                    : "cursor-pointer hover:border-orange-500"
+                            }`}
+                        >
+
+                            <input
+                                type="radio"
+                                value="COD"
+                                checked={paymentMethod === "COD"}
+                                disabled={totalAmount < 500}
+                                onChange={(e) =>
+                                    setPaymentMethod(e.target.value)
+                                }
+                            />
+
+                            <div>
+                                <p className="font-semibold">
+                                    Cash on Delivery
+                                </p>
+
+                                <p className="text-sm text-gray-500">
+                                    Pay when your order arrives.
+                                </p>
+                            </div>
+
+                        </label>
+                        {totalAmount < 500 && (
+                            <p className="text-sm text-red-500 ml-10">
+                                Cash on Delivery is available only for orders above ₹499.
+                            </p>
+                        )}
+
                     </div>
 
-                <button className="w-full mt-8 bg-orange-500 hover:bg-orange-600 text-white py-4 rounded-xl font-semibold text-lg transition">
-                Pay ₹{totalAmount}
+                </div>
+
+                <button
+                    onClick={placeOrder}
+                    className="w-full mt-8 bg-orange-500 hover:bg-orange-600 text-white py-4 rounded-xl font-semibold text-lg transition"
+                >
+                    {paymentMethod === "RAZORPAY"
+                    ? `Pay ₹${totalAmount}`
+                    : "Place Order"}
                 </button>
 
                 </div>

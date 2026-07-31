@@ -2,45 +2,81 @@ import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import MobileBottomNav from "../components/layout/MobileBottomNav";
 import ProductCard from "../components/product/ProductCard";
-import products from "../data/products";
+import productService from "../services/productService";
 import { useSearchParams,useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useState,useEffect } from "react";
 
 const AllProducts = () => {
     const navigate = useNavigate();
-    const categoryTypes = {
-        All: ["All"],
-        Men: ["All", "Shirt", "T-Shirt", "Jeans", "Pants", "Jacket", "Hoodie"],
-        Women: ["All", "Saree", "Kurti", "Top", "Lehenga", "Dress"],
-        Kids: ["All", "T-Shirt", "Jeans", "Hoodie", "Tracksuit"]
-    };
+    
     const [searchParams] = useSearchParams();
     const categoryParam = searchParams.get("category") || "All";
     const searchQuery = searchParams.get("search") || "";
     const [selectedType, setSelectedType] = useState("All");
     const [sortBy, setSortBy] = useState("");
-    const types = categoryTypes[categoryParam] || ["All"];
+    const [products, setProducts] = useState([]);
+    const [loading, setLoading] = useState(true);
+
+    const types = [
+        "All",
+        ...new Set(
+            products
+                .filter((product) =>
+                    categoryParam === "All"
+                        ? true
+                        : product.category?.name === categoryParam
+                )
+                .map((product) => product.subCategory)
+                .filter(Boolean)
+        ),
+    ];
+
+    const fetchProducts = async () => {
+        try {
+            setLoading(true);
+
+            const response =
+                await productService.getAllProducts();
+
+            setProducts(response.data.products);
+        } catch (error) {
+            console.error("Failed to fetch products:", error);
+        } finally {
+            setLoading(false);
+        }
+    };
     
     let filteredProducts = products;
+
     if (categoryParam !== "All") {
         filteredProducts = filteredProducts.filter(
-            (item) => item.category === categoryParam
+            (item) =>
+                item.category?.name?.toLowerCase() ===
+                categoryParam.toLowerCase()
         );
     }
 
     if (selectedType !== "All") {
         filteredProducts = filteredProducts.filter(
-            (item) => item.type === selectedType
+            (item) => item.subCategory === selectedType
         );
     }
 
     if (searchQuery) {
         filteredProducts = filteredProducts.filter((item) =>
             item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            item.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            item.type.toLowerCase().includes(searchQuery.toLowerCase())
+            item.category?.name
+                ?.toLowerCase()
+                .includes(searchQuery.toLowerCase()) ||
+            item.subCategory
+                ?.toLowerCase()
+                .includes(searchQuery.toLowerCase())
         );
     }
+
+    useEffect(() => {
+        fetchProducts();
+    }, []);
 
     if (sortBy === "low-high") {
         filteredProducts = [...filteredProducts].sort(
@@ -56,7 +92,19 @@ const AllProducts = () => {
 
     if (sortBy === "rating") {
         filteredProducts = [...filteredProducts].sort(
-            (a, b) => b.rating - a.rating
+            (a, b) => (b.averageRating || 0) - (a.averageRating || 0)
+        );
+    }
+
+    if (loading) {
+        return (
+            <>
+                <Navbar />
+                <div className="py-20 text-center text-xl">
+                    Loading products...
+                </div>
+                <Footer />
+            </>
         );
     }
 
@@ -127,7 +175,7 @@ const AllProducts = () => {
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6 justify-items-center">
           {filteredProducts.length > 0 ? (
             filteredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
+                <ProductCard key={product._id} product={product} />
             ))
             ) : (
             <div className="col-span-full text-center py-20">

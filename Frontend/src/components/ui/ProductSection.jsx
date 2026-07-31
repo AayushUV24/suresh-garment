@@ -32,15 +32,23 @@ const ProductSection = ({ title, products }) => {
             {title}
           </h2>
 
-          <button onClick={() => navigate("/products")} className="text-orange-500 font-semibold hover:underline">
+         <button
+            onClick={() => navigate("/products")}
+            className="text-orange-500 font-medium hover:underline"
+        >
             View All
-          </button>
-        </div>
+        </button>
+      </div>
 
         {/* Product Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-4 gap-y-6 justify-items-center">
+        <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
           {visibleProducts.map((item) => (
-            <ProductCard key={item.id} product={item} />
+              <div
+                  key={item._id}
+                  className="min-w-[220px] flex-shrink-0"
+              >
+                  <ProductCard product={item} />
+              </div>
           ))}
         </div>
       </div>
